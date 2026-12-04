@@ -7,12 +7,14 @@ import qs.Commons
 // shortcuts.
 //
 // The TextInput inside stays read-only and this file does the typing itself.
-// An editable TextInput reads the whole clipboard every time the clipboard
-// changes (to keep `canPaste` current), whether or not it has focus or is even
-// on screen. In a shell that never exits, any program that owns the clipboard
-// could stall or exhaust it that way. Read-only skips that read, so here the
-// clipboard is read only when the user presses the paste shortcut. The price
-// is no undo and no input-method composition in these fields.
+// The field never reads the clipboard. An editable TextInput reads the whole
+// clipboard every time it changes (to keep `canPaste` current), and paste()
+// reads all of it before maximumLength cuts it down. On Wayland that read is a
+// pipe the clipboard's owner controls, so a program that owns the clipboard
+// could stream without end and stall or exhaust the shell. Qt has no bounded
+// read, so there is no paste here: these fields hold at most 60 characters and
+// are meant to be typed. Copy and cut still write to the clipboard. The price
+// is no paste, no undo and no input-method composition in these fields.
 Rectangle {
     id: root
 
@@ -91,23 +93,6 @@ Rectangle {
             const m = /\S*\s*$/.exec(text.slice(0, cursorPosition));
             return Math.max(1, m ? m[0].length : 1);
         }
-        // The only clipboard read: paste() needs an editable field, so it is
-        // editable for exactly this call. Switching moves the cursor to the
-        // end, hence the saving and restoring around it.
-        function pasteNow() {
-            const a = selectionStart, b = selectionEnd, at = cursorPosition;
-            readOnly = false;
-            if (a !== b)
-                select(a, b);
-            else
-                cursorPosition = at;
-            paste();
-            const after = cursorPosition;
-            readOnly = true;
-            cursorPosition = after;
-            cursorVisible = Qt.binding(() => activeFocus);
-        }
-
         Keys.onPressed: function (event) {
             const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
             if (event.key === Qt.Key_Escape) {
@@ -115,7 +100,7 @@ Rectangle {
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 root.submitted(text);
             } else if (event.matches(StandardKey.Paste)) {
-                pasteNow();
+                // Swallowed on purpose: see the top of this file.
             } else if (event.matches(StandardKey.Cut)) {
                 copy();
                 erase(0);

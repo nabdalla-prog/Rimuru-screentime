@@ -1223,19 +1223,21 @@ test("the service and bar widget share the sibling replacement-bar bridge", () =
   }
 })
 
-test("no text field reads the clipboard on its own", () => {
+test("no text field ever reads the clipboard", () => {
   // An editable TextInput/TextEdit reads the whole clipboard whenever it
-  // changes. TextBox.qml is the one place a field may exist, and it must stay
-  // read-only except inside its explicit paste.
+  // changes, and paste() reads all of it with no size limit. TextBox.qml is
+  // the one place a field may exist; it stays read-only and never pastes.
   const dir = path.join(__dirname, "..", "qml")
   const files = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".qml"))
   for (const file of files) {
     const source = fs.readFileSync(path.join(dir, file), "utf8").replace(/\/\/.*$/gm, "")
     if (file === path.join("components", "TextBox.qml")) {
       assert.match(source, /TextInput\s*\{[^}]*\breadOnly: true\b/, "TextBox.qml keeps its TextInput read-only")
-      assert.equal(source.match(/readOnly = false/g).length, 1, "only pasteNow() makes it editable")
+      assert.doesNotMatch(source, /readOnly\s*[:=]\s*false/, "TextBox.qml never makes its TextInput editable")
+      assert.doesNotMatch(source, /\bpaste\s*\(|Clipboard|wl-paste/, "TextBox.qml does not read the clipboard")
       continue
     }
+    assert.doesNotMatch(source, /\bpaste\s*\(|Clipboard|wl-paste/, `${file} does not read the clipboard`)
     assert.doesNotMatch(source, /\b(TextInput|TextEdit|TextField|TextArea)\s*\{/, `${file} uses TextBox instead`)
   }
 })

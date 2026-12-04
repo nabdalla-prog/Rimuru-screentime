@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. Versions follow `manifest.json`; each is a tagged release on GitHub.
 
+## [0.8.3] - 2026-12-03
+
+### Security
+- The Settings text fields no longer paste. Pasting made Qt read the whole clipboard before cutting it to the field's 60 characters, and on Wayland that read comes from the program that owns the clipboard, so a malicious one could stream without end and stall or exhaust the shell once you pressed paste. Qt offers no bounded read, so the plugin now never reads the clipboard at all. Found in the marketplace review of 0.8.2.
+
+### Changed
+- Paste (Ctrl+V, Shift+Insert) does nothing in the Settings text fields; type the name or limit instead. Copy and cut still work.
+
 ## [0.8.2] - 2026-11-16
 
 ### Fixed
